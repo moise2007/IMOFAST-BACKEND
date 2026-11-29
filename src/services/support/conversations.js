@@ -1,0 +1,9 @@
+const {createHash}=require('node:crypto');
+const {db,admin}=require('../../config/firebase');
+const SUPPORT_ID='imofast_service_client';
+const participant={idPublic:SUPPORT_ID,nom:'Service client',prenom:'',photoProfil:null,enligne:false,isSupport:true};
+function supportId(role,userId){if(!['bailleur','locataire'].includes(role)||!userId)throw new Error('Invalid support owner');return 'support_'+createHash('sha256').update(`${role}:${userId}`).digest('hex');}
+function supportData(role,userId){const id=supportId(role,userId),now=admin.firestore.Timestamp.now();return {idPublic:id,type:'support',permanent:true,ownerId:userId,ownerRole:role,locataireId:role==='locataire'?userId:SUPPORT_ID,bailleurId:role==='bailleur'?userId:SUPPORT_ID,idParticipants:[userId,SUPPORT_ID],delete:{[userId]:false,[SUPPORT_ID]:false},nonLus:{[userId]:0,[SUPPORT_ID]:0},dernierMessage:{contenu:null,type:null,idAuteur:null,createdAt:null},createdAt:now,updatedAt:now};}
+async function ensureSupport(role,userId,userRef){const id=supportId(role,userId),ref=db.collection('conversation').doc(id);return db.runTransaction(async tx=>{const existing=await tx.get(ref);const data=existing.exists?existing.data():supportData(role,userId);if(!existing.exists)tx.create(ref,data);else if(data.delete?.[userId] || !data.permanent)tx.update(ref,{permanent:true,[`delete.${userId}`]:false});if(userRef)tx.update(userRef,{idConversationAdmin:id});return {...data,permanent:true,delete:{...data.delete,[userId]:false}};});}
+function protectSupport(conversation){if(conversation.type==='support'||conversation.permanent===true){const error=new Error('La conversation Service client ne peut pas être supprimée.');error.statusCode=403;throw error;}}
+module.exports={SUPPORT_ID,participant,supportId,supportData,ensureSupport,protectSupport};

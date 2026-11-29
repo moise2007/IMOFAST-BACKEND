@@ -249,7 +249,12 @@ const createUser = async (role, data) => {
     const collection = getCollection(role);
     const userData = { ...data };
     const document = collection.doc();
-    await document.set(userData);
+    const support = require('../services/support/conversations').supportData(role, userData.idPublic);
+    userData.idConversationAdmin = support.idPublic;
+    const batch = db.batch();
+    batch.set(document, userData);
+    batch.create(db.collection('conversation').doc(support.idPublic), support);
+    await batch.commit();
     const createdDocument = await document.get();
 
     return {

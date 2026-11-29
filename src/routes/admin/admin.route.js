@@ -19,6 +19,28 @@ routerAdmin.use("/statistique",routerStatistiquesAdmin)
 
 
 routerAdmin.use(authAdmin);
+const supportChat = require("../../controllers/admin/support.controller");
+routerAdmin.get("/support", supportChat.list);
+routerAdmin.delete("/support/:id/messages/:messageId", supportChat.removeMessage);
+routerAdmin.get("/support/:id/messages", supportChat.read);
+routerAdmin.post("/support/:id/messages", supportChat.send);
+const reports = require("../../controllers/admin/reports.controller");
+routerAdmin.get("/reports", reports.list);
+routerAdmin.get("/reports/:id", reports.detail);
+routerAdmin.patch("/reports/:id", reports.review);
+routerAdmin.post("/reports/:id/moderation", reports.moderate);
+const alerts = require("../../controllers/admin/alerts.controller");
+routerAdmin.get("/alerts", alerts.list);
+routerAdmin.patch("/alerts/:id", alerts.mutate);
+routerAdmin.delete("/alerts/:id", alerts.mutate);
+const listings = require("../../controllers/admin/listings.controller");
+routerAdmin.get("/listings", listings.list);
+routerAdmin.patch("/listings/:id", listings.action);
+routerAdmin.delete("/listings/:id", listings.remove);
+const campaigns = require("../../controllers/admin/campaigns.controller");
+routerAdmin.get("/campaigns", campaigns.list);
+routerAdmin.post("/campaigns/costs", campaigns.addCost);
+routerAdmin.delete("/campaigns/costs/:id", campaigns.deleteCost);
 const usersController = require("../../controllers/admin/users.controller");
 routerAdmin.get("/users", usersController.list);
 routerAdmin.post("/users/:group", usersController.save);

@@ -74,7 +74,16 @@ app.use(express.urlencoded({ extended: true, limit: "10kb" }));
 
 /* NETTOYAGE */
 app.use(hpp({ whitelist: ["type", "ville", "prix", "localisation", "quatier"] }));
-app.use("/api", sanitizeBody);
+app.use("/api", (req, res, next) => {
+  // Analytics uses its own bounded schema. The generic identifier sanitizer
+  // strips slashes, corrupting page paths and browser user agents.
+  if (req.method === 'POST' && req.path === '/analitic/initialize') {
+    return require('./validators/analytics.validator').validateAnalytics(req, res, next);
+  }
+  // The support endpoint validates its bounded text with its own schema.
+  if (req.method === 'POST' && /^\/admin\/support\/support_[a-f0-9]{64}\/messages$/.test(req.path)) return next();
+  return sanitizeBody(req, res, next);
+});
 
 /* I18N*/
 app.use(i18nextMiddleware);

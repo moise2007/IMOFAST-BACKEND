@@ -17,6 +17,7 @@ const createConversation = asyncHandler(async (req, res) => {
     otherUserId: auteur1Id,
   });
 
+  await require("../services/metrics/campaign.service").recordConversion(req, "contacts", conversation);
   return res.status(200).json({
     success: true,
     conversation,

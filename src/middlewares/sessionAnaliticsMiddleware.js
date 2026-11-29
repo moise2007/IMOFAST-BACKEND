@@ -1,145 +1,26 @@
-const { createId } = require("@paralleldrive/cuid2");
-const jwt = require("jsonwebtoken");
-const { db } = require("../config/firebase");
-
-async function verifyId(req) {
-    const roles = ["bailleur","locataire","admin"]
-    try {
-        // Récupération du token
-        const token = req.signedCookies?.token;
-
-        if (!token) {
-            return null;
-        }
-
-        // Vérification du token
-        const decoded = jwt.verify(
-            token,
-            process.env.JWT_SECRET
-        );
-
-        if (!decoded) {
-            return null;
-        }
-
-        // Récupération de l'identifiant de session
-        const sessionId = decoded?.idsession;
-
-        if (!sessionId) {
-            return null;
-        }
-
-        // Récupération de la session
-        const sessionRef = db.collection("session").doc(sessionId);
-        const sessionDoc = await sessionRef.get();
-
-        if (!sessionDoc.exists) {
-            return null;
-        }
-
-        const sessionData = sessionDoc.data();
-
-        // Vérification de l'expiration
-        const { expireAt } = sessionData;
-
-        if (expireAt && new Date(expireAt) < new Date()) {
-            await sessionRef.delete();
-            return null;
-        }
-
-        // Récupération de l'identifiant utilisateur
-        const userId = sessionData?.userId;
-
-        if (!userId) {
-            return null;
-        }
-
-        // Recherche de l'utilisateur dans les différentes collections
-        let userDoc = null;
-        let userRole = null;
-
-        for (const role of roles) {
-            const doc = await db
-                .collection(role)
-                .doc(userId)
-                .get();
-
-            if (doc.exists) {
-                userDoc = doc;
-                userRole = role;
-                break;
-            }
-        }
-
-        if (!userDoc || !userDoc.exists) {
-            return null;
-        }
-
-        // Récupération des données utilisateur
-        const userData = {
-            id: userDoc.id,
-            ...userDoc.data()
-        };
-
-        return {
-            authenticated: true,
-            userId,
-            role: userRole,
-            user: userData,
-            sessionId
-        };
-
-    } catch (err) {
-        console.error("Erreur verifyId:", err.message);
-        return null;
-    }
+const { createId } = require('@paralleldrive/cuid2');
+const { getToken } = require('../utils/session');
+const { resolveSession } = require('../services/ApiService/session.service');
+function visitorCookieOptions(req) {
+  // Host-only: works on the API domain, localhost and preview hosts alike.
+  // trust proxy is configured in app.js, so HTTPS is detected behind the proxy.
+  const secure = req.secure === true;
+  return {httpOnly:true,secure,sameSite:secure?'none':'lax',signed:true,path:'/',maxAge:365*86400000};
 }
-
-async function sessionMiddleware(req, res, next) {
-    try {
-        // Vérification de la session utilisateur
-        const session = await verifyId(req);
-
-        if (session) {
-            req.userId = session.userId;
-            req.role = session.role;
-            req.user = session.user;
-            req.inscrit = true;
-        } else {
-            req.userId = null;
-            req.role = "visiteur";
-            req.inscrit = false;
-        }
-
-        // Récupération de l'identifiant anonyme
-        let anonymousId = req.signedCookies?.anonymousId;
-        let exist = true
-
-        // Création de l'identifiant anonyme s'il n'existe pas
-        if (!anonymousId) {
-            anonymousId = `Annm_${createId()}`;
-            exist = false
-            const isProd = process.env.ETAT === "production"
-            res.cookie("anonymousId", anonymousId, {
-                httpOnly: true,
-                domain: isProd ? ".imofast.org" : undefined,
-                secure:   isProd,
-                sameSite: isProd ? "none" : "lax",
-                signed: true,
-                path:     "/",
-                maxAge: 365 * 24 * 3600000,
-            });
-        }
-
-        // Ajout de l'identifiant anonyme à la requête
-        req.anonymousId = anonymousId;
-        req.exist = exist;
-        next();
-
-    } catch (err) {
-        console.error("Erreur sessionMiddleware:", err);
-        next(err);
-    }
+async function sessionMiddleware(req,res,next){
+ try {
+  const supplied=req.signedCookies?.anonymousId;
+  const valid=typeof supplied==='string' && /^Annm_[a-z0-9]{10,64}$/.test(supplied);
+  req.anonymousId=valid?supplied:`Annm_${createId()}`;
+  req.exist=valid;
+  if(!valid)res.cookie('anonymousId',req.anonymousId,visitorCookieOptions(req));
+  req.userId=null;req.role='visiteur';req.inscrit=false;
+  const token=getToken(req);
+  if(token){
+   try{const identity=await resolveSession({accessToken:token});if(identity){req.userId=identity.user.id;req.role=identity.role;req.user=identity.user;req.inscrit=true;}}
+   catch(error){console.error('Analytics identity:',error.message);}
+  }
+  next();
+ }catch(error){next(error);}
 }
-
-module.exports = {sessionMiddleware}
+module.exports={sessionMiddleware,visitorCookieOptions};

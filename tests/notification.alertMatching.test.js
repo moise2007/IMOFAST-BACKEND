@@ -17,3 +17,7 @@ test("les préférences par défaut ne déclenchent pas de notification généra
   assert.equal(matchesPreferences({ typeBien: "logement", typeLogement: "studio", maxBudget: 150000 }, annonce, bien), true);
   assert.equal(matchesPreferences({ typeBien: "logement", typeLogement: "villa", maxBudget: 150000 }, annonce, bien), false);
 });
+
+test("une alerte en pause ne correspond pas à une nouvelle annonce", () => {
+  assert.equal(matchesAlert({ ville: "yaounde", type: "studio", prixMax: 150000, actif: false }, annonce, bien), false);
+});

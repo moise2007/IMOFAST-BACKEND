@@ -83,7 +83,7 @@ class SignalementRepository {
       .where("idCible", "==", idCible)
       .where("typeCible", "==", typeCible)
       .where("raison", "==", raison)
-      .where("statut", "==", "en_attente")
+      .where("statut", "in", ["en_attente", "en_cours"])
       .limit(1)
       .get();
 

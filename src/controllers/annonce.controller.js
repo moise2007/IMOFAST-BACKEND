@@ -13,6 +13,7 @@ const createAnnonceBailleur = asyncHandler(async (req, res) => {
         role: req.role ?? req.user.role,
     });
 
+  await require("../services/metrics/campaign.service").recordConversion(req, "annonces", annonce);
     console.log("annonce creer avec success")
 
     return res.status(201).json({

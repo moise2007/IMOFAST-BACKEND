@@ -1,3 +1,4 @@
+const support = require("../support/conversations");
 const repository = require("../../repositories/ownerHome.repository");
 const { calculerCompletudeBailleur } = require("../../utils/completudeProfil/completudeProfil.bailleur.utils");
 const time = value => value?.toMillis?.() ?? (value?._seconds != null ? value._seconds * 1000 : new Date(value).getTime());
@@ -25,7 +26,7 @@ function buildOverview(data, profile, now = Date.now()) {
     weeklyViews: Object.keys(viewsByDay).length ? weeklyViews : [],
     annonces: [...annonces].sort((a, b) => (b.statistiques?.candidatures ?? 0) - (a.statistiques?.candidatures ?? 0) || (b.statistiques?.vues ?? 0) - (a.statistiques?.vues ?? 0)).slice(0, 4).map(a => ({ ...a, bien: biens.find(b => b.idPublic === a.bienId) })),
     demandes: [...demandes].sort((a, b) => time(b.createdAt) - time(a.createdAt)).slice(0, 5).map(d => ({ ...d, annonce: { titre: annonces.find(a => a.idPublic === d.annonceId)?.titre } })),
-    conversations: conversations.filter(c => c.delete?.[profile.idPublic] !== true).sort((a, b) => time(b.updatedAt) - time(a.updatedAt)).slice(0, 5),
+    conversations: conversations.filter(c => c.type === "support" || c.delete?.[profile.idPublic] !== true).sort((a, b) => Number(b.type === "support") - Number(a.type === "support") || time(b.updatedAt) - time(a.updatedAt)).slice(0, 5),
     completude: { pourcentage: completude.pourcentage, manquants: completude.manquants.map(({ cle }) => ({ cle })) },
   };
 }
@@ -37,7 +38,7 @@ async function load(profile) {
   const person = id => { if (!people.has(id)) people.set(id, repository.person(id)); return people.get(id); };
   await Promise.all([
     ...overview.demandes.map(async d => { d.locataire = await person(d.locataireId); }),
-    ...overview.conversations.map(async c => { c.autreUser = await person(c.locataireId); }),
+    ...overview.conversations.map(async c => { c.autreUser = c.type === "support" ? support.participant : await person(c.locataireId); }),
   ]);
   return overview;
 }

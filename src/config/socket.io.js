@@ -230,6 +230,7 @@ function initSocket(io){
                 const response = await createMessage(message,receiverId)
                 let estConnecter = false
                 if(response.success){
+                    if (receiverId !== require("../services/support/conversations").SUPPORT_ID) {
                     const notificationTitle = messageNotificationTitle(socket.user);
                     void notifyNewMessage({db, recipientId: receiverId, recipientRole: socket.role === "locataire" ? "bailleur" : "locataire", conversationId, title: notificationTitle, sender: socket.user});
                     void Promise.resolve().then(() => require("../services/notification.service").createNotification({
@@ -244,6 +245,7 @@ function initSocket(io){
                             : undefined,
     messageKey: 'backend.push.messageBody',
                     })).catch((error) => console.error("Notification du message :", error));
+                    }
                     const room = io.sockets.adapter.rooms.get(receiverId)
                     estConnecter  = Boolean(room && room.size)
                     if(estConnecter){

@@ -1,3 +1,4 @@
+const support = require("../support/conversations");
 const { createId } = require("@paralleldrive/cuid2")
 const { Conversation } = require("../../models/conversation");
 const conversationRepository = require("../../repositories/conversation.repository");
@@ -157,6 +158,7 @@ const getConversations = async ({
 }) => {
   ensureConversationRole(role);
 
+  await support.ensureSupport(role, userId);
   const conversations =
     await conversationRepository.findAllByUser({
       userId,
@@ -164,7 +166,7 @@ const getConversations = async ({
     });
 
   const visibleConversations = conversations.filter(
-    ({ data }) => !data.delete?.[userId]
+    ({ data }) => data.type === "support" || !data.delete?.[userId]
   );
 
   if (!visibleConversations.length) {
@@ -177,7 +179,7 @@ const getConversations = async ({
   const otherCollection =
     role === "bailleur" ? "locataire" : "bailleur";
 
-  const otherUserIds = visibleConversations.map(
+  const otherUserIds = visibleConversations.filter(({data}) => data.type !== "support").map(
     ({ data }) => data[otherField]
   );
 
@@ -191,8 +193,8 @@ const getConversations = async ({
     users.map((user) => [user.idPublic, user])
   );
 
-  return visibleConversations.map(({ data }) => {
-    const otherUser = usersById.get(data[otherField]);
+  return visibleConversations.sort((a,b) => Number(b.data.type === "support") - Number(a.data.type === "support")).map(({ data }) => {
+    const otherUser = data.type === "support" ? support.participant : usersById.get(data[otherField]);
 
     return {
       ...data,
@@ -254,7 +256,7 @@ const getConversation = async ({
       ? "locataire"
       : "bailleur";
 
-  const otherUser =
+  const otherUser = conversation.data.type === "support" ? support.participant :
     await conversationRepository.findUserByPublicId({
       collectionName: otherCollection,
       idPublic: otherUserId,
@@ -328,6 +330,7 @@ const deleteConversation = async ({
     throw error;
   }
 
+  support.protectSupport(conversation.data);
   await conversationRepository.update(
     conversation.id,
     {

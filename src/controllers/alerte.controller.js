@@ -16,6 +16,7 @@ const createAlerte = asyncHandler(async (req, res) => {
     role: req.role,
   });
 
+  await require("../services/metrics/campaign.service").recordConversion(req, "alertes", alerte);
   return res.status(201).json({
     success: true,
     alerte,

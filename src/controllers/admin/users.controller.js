@@ -42,6 +42,9 @@ exports.save = async (req, res) => {
         data = role === 'locataire' ? new Locataire(fields).toFirebase() : new Bailleur(fields).toFirebase();
         // Verification of identity is separate from verification of contact ownership.
         data.createdByAdmin = req.user.id || req.user.idPublic;
+        const support = require('../../services/support/conversations').supportData(role, data.idPublic);
+        data.idConversationAdmin = support.idPublic;
+        tx.create(db.collection('conversation').doc(support.idPublic), support);
         tx.set(ref, data);
       } else {
         data = { ...input, updatedAt: now };

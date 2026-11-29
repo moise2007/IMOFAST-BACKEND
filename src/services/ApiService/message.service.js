@@ -131,9 +131,11 @@ const sendMessage = async ({
     });
 
   if (createdMessage.created === false) return createdMessage.data;
+  const support = require('../support/conversations');
+  if (conversation.data.type === 'support' && auteurId !== support.SUPPORT_ID) return createdMessage.data;
   const toOwner = auteurId === conversation.data.locataireId;
-  const recipientRole = toOwner ? "bailleur" : "locataire";
-  const recipientId = toOwner ? conversation.data.bailleurId : conversation.data.locataireId;
+  const recipientRole = conversation.data.type === "support" ? conversation.data.ownerRole : toOwner ? "bailleur" : "locataire";
+  const recipientId = conversation.data.type === "support" ? conversation.data.ownerId : toOwner ? conversation.data.bailleurId : conversation.data.locataireId;
   const notificationTitle = messageNotificationTitle(auteur);
   void notifyNewMessage({db, conversationId, recipientRole, recipientId, title: notificationTitle, sender: auteur});
   void Promise.resolve().then(() => require("../notification.service").createNotification({
@@ -179,7 +181,7 @@ const getMessages = async ({
         lastId
       );
 
-    if (!lastDocument) {
+    if (!lastDocument || lastDocument.data().conversationId !== conversationId) {
       const error = new Error(
         "errors:backend.notFound"
       );

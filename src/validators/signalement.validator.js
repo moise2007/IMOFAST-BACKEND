@@ -13,6 +13,7 @@ const RAISONS = [
 
 const STATUTS = [
   "en_attente",
+  "en_cours",
   "traite",
   "rejete",
 ];

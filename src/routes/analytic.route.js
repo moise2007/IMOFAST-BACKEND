@@ -95,7 +95,7 @@ async function getLocationFromIP(ip) {
     try {
 
         const response = await fetch(
-            `https://ipapi.co/${ip}/json/`
+            `https://ipapi.co/${encodeURIComponent(ip)}/json/`, { signal: AbortSignal.timeout(2500) }
         );
 
         if (!response.ok) {
@@ -171,7 +171,7 @@ class Analitic{
             longitude: null
         };
         this.pages = page
-        ? [{path: page,title: pageTitles[page],enteredAt: new Date().toISOString(),exitedAt: null,duration: 10}]
+        ? [{path: page,title: pageTitles[page] || page,enteredAt: new Date().toISOString(),exitedAt: null,duration: 10}]
         :[]
         this.userAgent = userAgent ?? null
         this.language = language ?? {primary: null, preferences:null}
@@ -223,12 +223,13 @@ class Analitic{
     }
 }
 
-routerAnalitic.post("/initialize",sessionMiddleware,async(req,res)=>{
+routerAnalitic.post("/initialize",require("../validators/analytics.validator").validateAnalytics,sessionMiddleware,async(req,res)=>{
     try{
         const location = await getLocationFromIP(req.ip)
         const data = req.body
         const page = data?.page?.path || "/";
-        if(!req.exist){
+        const existing = await db.collection("analitic").doc(req.anonymousId).get();
+        if(!existing.exists){
             const analitic = new Analitic({
                 role: req?.role,
                 userId: req?.userId,
@@ -250,11 +251,15 @@ routerAnalitic.post("/initialize",sessionMiddleware,async(req,res)=>{
         }
         else{
             await db.collection("analitic").doc(req?.anonymousId).update({
+                updatedAt: new Date().toISOString(),
                 pages: admin.firestore.FieldValue.arrayUnion({
-                    path: page,title: pageTitles[page],enteredAt: new Date().toISOString(),exitedAt: null,duration: 10
+                    path: page,title: pageTitles[page] || page,enteredAt: new Date().toISOString(),exitedAt: null,duration: 10
                 })
             })
         }
+        // Campaign failures must not turn a persisted dashboard visit into an error.
+        await require("../services/metrics/campaign.service").recordPage(req, location)
+          .catch(error => console.error('Campaign page:', error.message));
         return res.status(200).json({
             success: true,
             msg: "good save"

@@ -14,6 +14,7 @@ const { setCookieSession, envoyerTokens, creerSession, createAccessToken } = req
  */
 const register = async (req, res) => {
     const result = await authentificationService.register(req.body);
+    await require("../services/metrics/campaign.service").recordConversion(req, "inscriptions", result.user, result.user);
     // creation des cookies et envoie des tokens
     const data = await creerSession(result.user.id, result.user.role ?? result.role)
     envoyerTokens(req,res, {...data,user: result.user},req.t("responses:backend.auth.registered"))
@@ -58,6 +59,7 @@ const logout = async (req, res) => {
  */
 const verifyGoogle = async (req, res) => {
     const result = await authentificationService.verifyGoogle(req.body);
+    if (!result.exist) await require("../services/metrics/campaign.service").recordConversion(req, "inscriptions", result.user, result.user);
     // creation des cookies et envoie des tokens
     const data = await creerSession(result.user.id, result.user.role ?? result.role)
     envoyerTokens(req,res, {...data,user:result.user},req.t("responses:backend.auth.loggedIn"))

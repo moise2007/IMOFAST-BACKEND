@@ -239,17 +239,21 @@ exports.countMany = async ({ criteres = {} }) => {
  * @param {Object} data Données à modifier.
  * @returns {Promise<Object>} Données mises à jour.
  */
-exports.update = async (idPublic, data) => db.runTransaction(async tx => {
+exports.update = async (idPublic, data, options = {}) => db.runTransaction(async tx => {
   const snapshot = await tx.get(annonceCollection.where('idPublic', '==', idPublic).limit(1));
   const document = snapshot.docs[0];
   if (!document) return null;
   const bienSnapshot = await tx.get(bienCollection.where('idPublic', '==', document.data().bienId).limit(1));
+  if (document.data().adminSuspended && !options.adminOverride) {
+    throw new (require('../errors/AppError'))('Cette annonce a été suspendue par l’administration.', 403);
+  }
   const merged = { ...document.data(), ...data, updatedAt: admin.firestore.Timestamp.now() };
   if (data.loyer) {
     const prices = (Array.isArray(data.loyer) ? data.loyer : [data.loyer]).map(p => p.prix);
     merged.recherche = { ...merged.recherche, minPrix: Math.min(...prices), maxPrix: Math.max(...prices) };
   }
   tx.update(document.ref, merged);
+  if (options.audit) tx.set(db.collection('adminAudit').doc(), {...options.audit, listingId:idPublic, createdAt:admin.firestore.Timestamp.now()});
   require('./annonce-keywords.repository').writeIndex(tx, merged, bienSnapshot.docs[0]?.data() || {});
   return merged;
 });
@@ -264,48 +268,20 @@ exports.update = async (idPublic, data) => db.runTransaction(async tx => {
  * @returns {Promise<void>}
  */
 exports.remove = async (idPublic) => {
-  const batch = db.batch();
-
-  const annonceSnapshot = await annonceCollection
-    .where("idPublic", "==", idPublic)
-    .limit(1)
-    .get();
-
-  if (annonceSnapshot.empty) {
-    return;
+  await db.runTransaction(async tx => {
+    const found = await tx.get(annonceCollection.where('idPublic','==',idPublic).limit(1));
+    if (found.docs[0]) tx.delete(found.docs[0].ref);
+    tx.delete(db.collection('annonce_motscles').doc(idPublic));
+  });
+  for (const collection of [favorisCollection, candidatureCollection]) {
+    while (true) {
+      const found = await collection.where('annonceId','==',idPublic).limit(400).get();
+      if (found.empty) break;
+      const batch = db.batch();
+      found.docs.forEach(doc => batch.delete(doc.ref));
+      await batch.commit();
+    }
   }
-
-  /**
-   * Suppression de l'annonce.
-   */
-  const annonceDocument = annonceSnapshot.docs[0];
-
-  batch.delete(annonceDocument.ref);
-  batch.delete(db.collection("annonce_motscles").doc(idPublic));
-
-  /**
-   * Suppression des favoris associés.
-   */
-  const favorisSnapshot = await favorisCollection
-    .where("annonceId", "==", idPublic)
-    .get();
-
-  favorisSnapshot.docs.forEach((doc) => {
-    batch.delete(doc.ref);
-  });
-
-  /**
-   * Suppression des candidatures associées.
-   */
-  const candidatureSnapshot = await candidatureCollection
-    .where("annonceId", "==", idPublic)
-    .get();
-
-  candidatureSnapshot.docs.forEach((doc) => {
-    batch.delete(doc.ref);
-  });
-
-  await batch.commit();
 };
 exports.favorisForAnnonces = async (ids, locataireId) => {
   const found = new Map();
