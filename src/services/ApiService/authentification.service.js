@@ -1,3 +1,4 @@
+const { assertAccountAvailable } = require('../../utils/accountStatus');
 const bcrypt = require("bcrypt");
 
 const authentificationRepository = require("../../repositories/authentification.repository");
@@ -214,6 +215,7 @@ const login = async ({ role, identifiant, password }) => {
         throw new AppError("Mot de passe invalide.",422);
     }
 
+    assertAccountAvailable(user);
     return {
         userId: user.id,
         user,
@@ -303,6 +305,7 @@ const verifyGoogle = async (data) => {
     }
 
 
+    assertAccountAvailable(user);
     return {
         user,
         exist

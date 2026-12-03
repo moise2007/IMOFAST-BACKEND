@@ -20,6 +20,8 @@ const { validate } = require('../validators/notification.validator');
 const onboarding = require('../controllers/onboarding.controller');
 
 
+routerBailleur.post('/badge-request', authBailleur, require('../controllers/badge.controller').request);
+
 routerBailleur.get('/onboarding', authBailleur, onboarding.get);
 
 

@@ -1,3 +1,4 @@
+const { assertAccountAvailable } = require('../utils/accountStatus');
 const { db } = require('../config/firebase');
 const { createHash, randomBytes } = require('node:crypto');
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -38,6 +39,7 @@ async function rotateRefresh(token) {
     const user = await tx.get(db.collection(data.role).doc(data.userId));
     const account = user.data();
     const suspensionExpired = account?.status === 'suspendus' && account.finSuspension && expiry(account.finSuspension) <= Date.now();
+    if (account) assertAccountAvailable(account);
     if (!user.exists || (data.role === 'admin' ? account.active !== true : account.status !== 'actif' && !suspensionExpired)) return null;
     if (suspensionExpired) tx.update(user.ref, { status: 'actif', finSuspension: null });
     const refreshToken = randomBytes(48).toString('hex');

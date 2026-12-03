@@ -85,7 +85,10 @@
     "editExpired": "The message editing period has expired.",
     "passwordRequired": "A password is required.",
     "passwordIncorrect": "The password is incorrect.",
-    "suspended": "Your account is suspended."
+    "suspended": "Your account is suspended.",
+    "expiredListingReadOnly": "This listing has expired and can no longer be edited.",
+    "accountSuspended": "Your account has been suspended.",
+    "accountUnavailable": "This account is unavailable. Contact support."
   },
   "validation": {
     "invalidField": "Invalid value for {{champ}}."

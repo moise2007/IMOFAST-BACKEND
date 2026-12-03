@@ -13,10 +13,15 @@ function publicationFields(input, previous = {}, now = new Date()) {
   if (status === 'publier' && previous.status !== 'publier') date = now;
   if (status === 'publier' && !date) date = now;
   if (status === 'brouillon') date = null;
-  const expiry = input.dateExpiration ?? previous.dateExpiration;
+  const expiry = input.dateExpiration !== undefined ? input.dateExpiration : previous.dateExpiration;
   if (expiry && (!Number.isFinite(+new Date(expiry)) || (date && +new Date(expiry) <= +date)))
     throw new AppError('errors:backend.invalidExpiration', 400);
   return { status, estPubliee: status === 'publier', datePublication: date?.toISOString() ?? null,
     ...(input.dateExpiration !== undefined ? { dateExpiration: input.dateExpiration ? new Date(input.dateExpiration).toISOString() : null } : {}) };
 }
-module.exports = { normalizeStatus, publicationFields };
+function isExpired(listing, now = Date.now()) {
+  const value = listing?.dateExpiration;
+  const date = value?.toDate ? value.toDate() : typeof value === 'object' && value ? new Date((value.seconds ?? value._seconds) * 1000) : new Date(value);
+  return ['expiree', 'expirer', 'expired'].includes(listing?.status) || Boolean(value && Number.isFinite(+date) && +date <= now);
+}
+module.exports = { normalizeStatus, publicationFields, isExpired };

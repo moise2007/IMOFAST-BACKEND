@@ -233,14 +233,17 @@ const updateByPublicId = async ({
   const updateAt =
     admin.firestore.Timestamp.now();
 
-  const updated = {
-    ...latestBien,
-    ...data,
-    updateAt,
-  };
+  // Patch nested information without dropping fields not displayed by the editor.
+  const merge = (previous, patch) => Object.fromEntries(Object.entries(patch).map(([key, value]) => [key,
+    value && typeof value === 'object' && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype
+      ? { ...(previous?.[key] || {}), ...merge(previous?.[key], value) }
+      : value
+  ]));
+  const patch = merge(latestBien, data);
+  const updated = { ...latestBien, ...patch, updateAt };
 
   await ref.update({
-    ...data,
+    ...patch,
     updateAt,
   });
   await require('./annonce-keywords.repository').reindexProperty(updated.idPublic);

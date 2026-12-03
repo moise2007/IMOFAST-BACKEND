@@ -1,6 +1,6 @@
 const { annoncePresentation } = require("../../utils/annoncePresentation");
 const publicOwner = owner => owner ? Object.fromEntries(
-  ['idPublic', 'nom', 'prenom', 'nomAgence', 'photoProfil', 'avatar', 'photo', 'type', 'note', 'notes', 'verification', 'createdAt']
+  ['idPublic', 'nom', 'prenom', 'nomAgence', 'photoProfil', 'avatar', 'photo', 'type', 'typeProfil', 'note', 'notes', 'verification', 'createdAt']
     .filter(key => owner[key] !== undefined).map(key => [key, owner[key]])
 ) : null;
 const { createId } = require("@paralleldrive/cuid2");
@@ -273,6 +273,10 @@ exports.updateAnnonce = async ({ id, data, user, role }) => {
 
   if (annonce.bailleurId !== user.idPublic) {
     throw new AppError("errors:backend.notFound", 404);
+  }
+
+  if (require('../../utils/publication').isExpired(annonce)) {
+    throw new AppError("errors:backend.expiredListingReadOnly", 409);
   }
 
   /**

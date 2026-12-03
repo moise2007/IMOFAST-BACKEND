@@ -21,7 +21,7 @@ test('refresh rotation has one winner, rejects replay/revocation, and restores e
   const accessToken = jwt.sign({ idsession: 's' }, process.env.JWT_SECRET);
   assert.equal((await service.resolveSession({ accessToken })).role, 'bailleur');
   h.records.get('bailleur/u').status = 'suspendus';
-  assert.equal(await repo.rotateRefresh(rotated.refreshToken), null);
+  await assert.rejects(repo.rotateRefresh(rotated.refreshToken), error => error.statusCode === 403 && error.extra.code === 'ACCOUNT_SUSPENDED');
   h.records.get('bailleur/u').finSuspension = { seconds: Math.floor(Date.now() / 1000) - 60 };
   assert.ok(await repo.rotateRefresh(rotated.refreshToken));
   assert.equal(h.records.get('bailleur/u').status, 'actif');

@@ -1,3 +1,4 @@
+const { assertAccountAvailable } = require('../../utils/accountStatus');
 const jwt = require('jsonwebtoken');
 const repository = require('../../repositories/session.repository');
 const { createAccessToken } = require('../../utils/session');
@@ -20,6 +21,7 @@ async function resolveSession({ accessToken, refreshToken, refresh = false }) {
     }
   }
   const user = await repository.findUser(session);
+  if (user) assertAccountAvailable(user);
   if (!user || (session.role === 'admin' ? user.active !== true : user.status !== 'actif')) return null;
   return { user, role: session.role, sessionId: session.id, tokens };
 }

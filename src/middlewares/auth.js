@@ -21,7 +21,7 @@ const identifierUtilisateur = async (req, res, next) => {
       req.user = identity.user; req.role = identity.role; req.sessionId = identity.sessionId;
     }
     next();
-  } catch (error) { next(error); }
+  } catch (error) { if (error.extra?.code === 'ACCOUNT_SUSPENDED') return next(); next(error); }
 };
 module.exports = {
   authLocataire: createAuthMiddleware(['locataire']), authBailleur: createAuthMiddleware(['bailleur']),

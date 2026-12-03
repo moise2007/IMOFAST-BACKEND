@@ -86,7 +86,10 @@
     "editExpired": "Le délai de modification du message est dépassé.",
     "passwordRequired": "Le mot de passe est obligatoire.",
     "passwordIncorrect": "Le mot de passe est incorrect.",
-    "suspended": "Votre compte est suspendu."
+    "suspended": "Votre compte est suspendu.",
+    "expiredListingReadOnly": "Cette annonce a expiré et ne peut plus être modifiée.",
+    "accountSuspended": "Votre compte a été suspendu.",
+    "accountUnavailable": "Ce compte n’est plus accessible. Contactez le support."
   },
   "validation": {
     "invalidField": "Valeur invalide pour {{champ}}."

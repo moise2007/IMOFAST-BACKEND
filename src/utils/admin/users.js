@@ -17,6 +17,6 @@ function parseProfile(body, group, creating = false) {
 }
 function publicUser(doc, role) {
   const d = doc.data();
-  return { id: doc.id, role, group: role === 'locataire' ? role : d.typeProfil === 'agence' ? 'agence' : 'bailleur', nom: d.nom || '', prenom: d.prenom || '', email: d.email || '', telephone: d.telephone || '', nomAgence: d.nomAgence || '', status: d.status || 'actif', verified: d.verification?.isVerified === true, createdAt: d.createdAt?.toDate?.().toISOString() || null };
+  return { id: doc.id, role, group: role === 'locataire' ? role : d.typeProfil === 'agence' ? 'agence' : 'bailleur', nom: d.nom || '', prenom: d.prenom || '', email: d.email || '', telephone: d.telephone || '', nomAgence: d.nomAgence || '', status: d.status || 'actif', verified: d.verification?.isVerified === true, certified: d.verification?.isCertified === true, badgePending: d.verification?.badgeEnAttente === true, createdAt: d.createdAt?.toDate?.().toISOString() || null };
 }
 module.exports = { parseProfile, publicUser };

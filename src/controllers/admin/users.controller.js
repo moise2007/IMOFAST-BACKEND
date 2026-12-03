@@ -62,7 +62,7 @@ exports.save = async (req, res) => {
 exports.action = async (req, res) => {
   const { group, id } = req.params;
   const action = req.body.action;
-  if (!validGroup(group) || !safeId(id) || !['suspend', 'activate', 'archive', 'verify', 'unverify'].includes(action)) return fail(res, 400, 'Action invalide');
+  if (!validGroup(group) || !safeId(id) || !['suspend', 'activate', 'archive', 'verify', 'unverify', 'certify', 'uncertify', 'rejectBadge'].includes(action)) return fail(res, 400, 'Action invalide');
   try {
     const role = roleFor(group);
     const ref = db.collection(role).doc(id);
@@ -71,7 +71,15 @@ exports.action = async (req, res) => {
       if (!doc.exists || publicUser(doc, role).group !== group) return false;
       const now = admin.firestore.Timestamp.now();
       const patch = { updatedAt: now };
-      if (['verify', 'unverify'].includes(action)) patch['verification.isVerified'] = action === 'verify';
+      if (['verify', 'unverify', 'certify', 'uncertify', 'rejectBadge'].includes(action)) {
+        if (['verify', 'unverify'].includes(action)) patch['verification.isVerified'] = action === 'verify';
+        if (['certify', 'uncertify'].includes(action)) patch['verification.isCertified'] = action === 'certify';
+        if (action === 'certify') patch['verification.isVerified'] = true;
+        if (action === 'unverify') patch['verification.isCertified'] = false;
+        patch['verification.badgeEnAttente'] = false;
+        patch['verification.badgeDecision'] = action === 'rejectBadge' ? 'rejected' : action;
+        patch['verification.badgeReviewedAt'] = now;
+      }
       else { patch.status = { suspend: 'suspendus', activate: 'actif', archive: 'archive' }[action]; patch.finSuspension = null; patch.dateSuspension = action === 'suspend' ? now : null; patch.archivedAt = action === 'archive' ? now : null; }
       tx.update(ref, patch);
       tx.set(db.collection('adminAudit').doc(), { action, role, userId: id, adminId: req.user.id || req.user.idPublic || null, createdAt: now });

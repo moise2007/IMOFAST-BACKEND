@@ -27,6 +27,13 @@ const PROTECTED_FIELDS = new Set([
   "updateAt",
   "vues",
   "_id",
+  "idCommun",
+  "typeBien",
+  "hasPublication",
+  "canPublier",
+  "tauxCompletude",
+  "motCles",
+  "annonces",
 ]);
 
 /**
